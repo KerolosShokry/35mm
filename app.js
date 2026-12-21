@@ -394,24 +394,24 @@
 
   function getProgress(item) { return progressMap[keyOf(item)] || null; }
 
-  // تحديث صور العناصر المحفوظة/قيد المشاهدة القديمة (التي خزّنت البوستر فقط) عند فتح صفحة العمل
+  // تحديث صور وبيانات العناصر المحفوظة/قيد المشاهدة من TMDB عند فتح صفحة العمل
   function syncSavedArt(item) {
-    if (!item || !item.backdrop) return;
+    if (!item) return;
     const k = keyOf(item);
+    const apply = (rec) => {
+      let dirty = false;
+      const fields = ['title', 'year', 'creator', 'poster', 'backdrop', 'card'];
+      for (const f of fields) {
+        if (item[f] && rec[f] !== item[f]) { rec[f] = item[f]; dirty = true; }
+      }
+      if (+item.rating > 0 && +rec.rating !== +item.rating) { rec.rating = +item.rating; dirty = true; }
+      if (+item.downloads > 0 && +rec.downloads !== +item.downloads) { rec.downloads = +item.downloads; dirty = true; }
+      return dirty;
+    };
     const w = watchlist.find((x) => keyOf(x) === k);
-    if (w && (!w.backdrop || !w.card)) {
-      w.poster = item.poster || w.poster || '';
-      w.backdrop = item.backdrop;
-      w.card = item.card || '';
-      lsSet(LS_WL, watchlist);
-    }
+    if (w && apply(w)) lsSet(LS_WL, watchlist);
     const p = progressMap[k];
-    if (p && (!p.backdrop || !p.card)) {
-      p.poster = item.poster || p.poster || '';
-      p.backdrop = item.backdrop;
-      p.card = item.card || '';
-      lsSet(LS_PG, progressMap);
-    }
+    if (p && apply(p)) lsSet(LS_PG, progressMap);
   }
 
   function setProgress(rec) {
@@ -534,6 +534,50 @@
     return fetchJSON(`${API}/tmdb/${t2}/${encodeURIComponent(String(id).replace(/[^0-9]/g, ''))}`, 20000);
   }
 
+  // ذاكرة مؤقتة لبيانات وصور الحلقات من TMDB (/api/tmdb/tv/{id}/season/{n})
+  const tmdbSeasonCache = new Map();     // "id:season" -> Promise<seasonObj|null>
+  function fetchTmdbSeason(id, sn) {
+    const tid = String(id || '').replace(/[^0-9]/g, '');
+    const sNum = Math.max(1, +sn || 1);
+    if (!tid) return Promise.resolve(null);
+    const key = `${tid}:${sNum}`;
+    if (tmdbSeasonCache.has(key)) return tmdbSeasonCache.get(key);
+    const p = fetchJSON(`${API}/tmdb/tv/${encodeURIComponent(tid)}/season/${sNum}`, 15000).catch(() => {
+      tmdbSeasonCache.delete(key);
+      return null;
+    });
+    tmdbSeasonCache.set(key, p);
+    return p;
+  }
+
+  function applyTmdbSeasonToEps(eps, seasonObj, sn) {
+    if (!Array.isArray(eps) || !seasonObj || !Array.isArray(seasonObj.episodes)) return false;
+    const byNum = new Map();
+    for (const te of seasonObj.episodes) {
+      if (te && +te.episode_number > 0) byNum.set(+te.episode_number, te);
+    }
+    let changed = false;
+    for (const ep of eps) {
+      const te = byNum.get(+ep.num);
+      if (!te) continue;
+      const tmdbName = cleanText(te.name);
+      if (tmdbName && ep.name !== tmdbName) {
+        ep.name = tmdbName;
+        ep.title = tmdbName;
+        ep.full = `${t('seasonN', { n: sn || ep.season || 1 })} · ${ep.short || ('E' + String(ep.num).padStart(2, '0'))} · ${tmdbName}`;
+        changed = true;
+      }
+      const still = tmdbImg('w300', te.still_path);
+      if (still && ep.still !== still) { ep.still = still; changed = true; }
+      const ov = cleanText(te.overview);
+      if (ov && ep.overview !== ov) { ep.overview = ov; changed = true; }
+      if (te.air_date && ep.airDate !== te.air_date) { ep.airDate = te.air_date; changed = true; }
+      if (+te.runtime > 0 && ep.dur !== (+te.runtime * 60)) { ep.dur = +te.runtime * 60; changed = true; }
+      if (+te.vote_average > 0 && ep.rating !== +te.vote_average) { ep.rating = +te.vote_average; changed = true; }
+    }
+    return changed;
+  }
+
   function itemFromDetail(d, type) {
     const date = d.release_date || d.first_air_date || '';
     const it = {
@@ -621,16 +665,17 @@
         ep = {
           short: 'E' + String(n).padStart(2, '0'), name,
           full: t('seasonN', { n: sn }) + ' · ' + name,
-          title: cleanText(e.name) || '', season: sn, ep: n, num: n,
+          title: '', season: sn, ep: n, num: n,
+          still: '', overview: '', airDate: '', rating: 0,
         };
       } else if (single) {
         ep = { short: '', name: t('fullMovie'), full: t('fullMovie'), title: '', season: null, ep: 1, num: 1 };
       } else {
-        const nm = cleanText(e.name) || t('partN', { n });
+        const nm = t('partN', { n });
         ep = {
           short: String(n), name: nm,
-          full: t('partN', { n }) + (nm && nm !== t('partN', { n }) ? ' · ' + nm : ''),
-          title: nm, season: null, ep: n, num: n,
+          full: nm,
+          title: '', season: null, ep: n, num: n,
         };
       }
       ep.url = e.proxy || e.url;
@@ -1440,6 +1485,17 @@
     applySpeed();
     renderEps();
     playIdx(startIdx, startT, true);
+
+    if (isSeries) {
+      fetchTmdbSeason(item.id, season || 1).then((tmdbSe) => {
+        if (tk !== P.token || !P.open || !tmdbSe) return;
+        if (applyTmdbSeasonToEps(P.eps, tmdbSe, season || 1)) {
+          renderEps();
+          const curEp = P.eps[P.idx];
+          if (curEp && UI.pNow) UI.pNow.textContent = curEp.full || P.item.title;
+        }
+      });
+    }
   }
 
   function scrollActiveEp() {
@@ -1478,12 +1534,16 @@
       const len = +e.dur || 0;
       const inProg = !!(pr && (pr.ep | 0) === i && (pr.season == null || e.season == null || +pr.season === +e.season));
       const src = e.source ? `<span class="ps-src">${esc(e.source)}${e.quality ? ' · ' + esc(e.quality) : ''}</span>` : '';
+      const thumb = e.still
+        ? `<span class="ps-thumb"><img src="${esc(e.still)}" alt="" loading="lazy" decoding="async"><span class="ps-thumb-num">${esc(e.short || String(i + 1))}</span></span>`
+        : `<span class="ps-num">${esc(e.short || String(i + 1))}</span>`;
       b.innerHTML =
-        `<span class="ps-num">${esc(e.short || String(i + 1))}</span>` +
+        thumb +
         '<span class="ps-info">' +
           `<span class="ps-name" dir="auto">${esc(e.name || e.full || '')}</span>` +
           '<span class="ps-sub">' +
             (len ? `<span>${fmtDur(len)}</span>` : '') +
+            (e.rating > 0 ? `<span class="ps-rate" dir="ltr">★ ${(+e.rating).toFixed(1)}</span>` : '') +
             src +
             (hasAnySub(e) ? `<span class="ps-cc" title="${esc(t('subsInfo', { v: e.subAr ? (e.sub ? t('subsEnAr') : t('subsArOriginal')) : t('subsAvailable') }))}">CC</span>` : '') +
             (inProg ? `<span class="ps-cur">${esc(t('epInProgress', { p: Math.round(progressPct(pr)) }))}</span>` : '') +
@@ -3054,11 +3114,16 @@
       const key = isSeries ? Math.max(1, +sn || 1) : 0;
       if (loadingSeasons.has(key) || (!fresh && seasonData.has(key))) return;
       loadingSeasons.add(key);
+      const tmdbSeasonP = isSeries ? fetchTmdbSeason(item.id, key) : Promise.resolve(null);
       let rec;
       let needsEnrich = false;
       try {
         // fast=1 يفعّل زر المشاهدة فور وصول أول مصدر شغّال، ثم تكتمل باقي المصادر والترجمات في الخلفية
-        const data = await resolveSeason(type, item.id, key || 1, fresh, true);
+        const [data, tmdbSe] = await Promise.all([
+          resolveSeason(type, item.id, key || 1, fresh, true),
+          tmdbSeasonP,
+        ]);
+        if (isSeries && tmdbSe && Array.isArray(data.eps)) applyTmdbSeasonToEps(data.eps, tmdbSe, key);
         rec = {
           eps: data.eps, source: data.src, quality: data.quality,
           subtitles: data.subtitles, subtitlesPending: !!data.subtitlesPending, error: null,
@@ -3074,7 +3139,8 @@
       renderEpsList();
 
       if (needsEnrich) {
-        resolveSeason(type, item.id, key || 1, false, false).then((full) => {
+        Promise.all([resolveSeason(type, item.id, key || 1, false, false), tmdbSeasonP]).then(([full, tmdbSe]) => {
+          if (isSeries && tmdbSe && full && Array.isArray(full.eps)) applyTmdbSeasonToEps(full.eps, tmdbSe, key);
           enrichOpenPlayer(item, key || 1, full);
           if (tk !== titleToken || currentRoute !== 'title') return;
           if (!full || !Array.isArray(full.eps) || !full.eps.length) {
@@ -3111,6 +3177,8 @@
       if (detail.number_of_episodes) facts.push({ k: t('episodesTitle'), v: countEps(true, detail.number_of_episodes) });
     }
     facts.push({ k: t('quality'), v: '—', vid: 'tpFactQuality' });
+    const studios = Array.isArray(detail.production_companies) ? detail.production_companies.filter(Boolean).slice(0, 2).join(', ') : '';
+    if (studios) facts.push({ k: t('studio'), v: studios });
     const countries = ((detail.production_countries || [])[0]) || ((detail.origin_country || [])[0]) || '';
     if (countries) facts.push({ k: t('countryLabel'), v: countries });
     if (detail.original_language) facts.push({ k: t('language'), v: String(detail.original_language).toUpperCase() });
@@ -3152,6 +3220,7 @@
           '<div class="tp-main">' +
             `<div class="tp-kicker">${kicker}</div>` +
             `<h1 class="tp-title" dir="auto">${esc(item.title)}</h1>` +
+            (detail.tagline ? `<p class="tp-tagline" dir="auto">${esc(detail.tagline)}</p>` : '') +
             (metaBits.length ? `<div class="tp-meta">${metaBits.join('<i class="tp-dot"></i>')}</div>` : '') +
             (item.desc
               ? `<p class="tp-desc clamp" id="tpDesc" dir="auto">${esc(item.desc)}</p><button class="tp-more" id="tpMore" type="button" hidden>${esc(t('readMore'))}</button>`
@@ -3303,16 +3372,24 @@
       let html = '';
       eps.forEach((e, i) => {
         if (q) {
-          const hay = (e.name + ' ' + e.full + ' ' + e.short + ' ' + (e.title || '')).toLowerCase();
+          const hay = (e.name + ' ' + e.full + ' ' + e.short + ' ' + (e.overview || '')).toLowerCase();
           if (hay.indexOf(q) < 0) return;
         }
         const inProg = c && c.i === i && c.pr.t > 3;
         const nm = isSeries ? e.name : (e.full || e.name);
-        html += `<button type="button" class="ep-row${i === activeI ? ' on' : ''}" data-ep="${i}">` +
-          `<span class="ep-num">${esc(e.short || String(i + 1))}</span>` +
+        const lead = e.still
+          ? `<span class="ep-thumb"><img src="${esc(e.still)}" alt="" loading="lazy" decoding="async"><span class="ep-thumb-num">${esc(e.short || String(i + 1))}</span></span>`
+          : `<span class="ep-num">${esc(e.short || String(i + 1))}</span>`;
+        const epMin = e.dur ? Math.round(e.dur / 60) : 0;
+        html += `<button type="button" class="ep-row${i === activeI ? ' on' : ''}${e.still ? ' has-thumb' : ''}" data-ep="${i}">` +
+          lead +
           '<span class="ep-info">' +
             `<span class="ep-name" dir="auto">${esc(nm || '')}</span>` +
+            (e.overview ? `<span class="ep-desc" dir="auto">${esc(e.overview)}</span>` : '') +
             '<span class="ep-meta">' +
+              (e.airDate ? `<span dir="ltr">${esc(e.airDate)}</span>` : '') +
+              (epMin ? `<span dir="ltr">${esc(fmtRuntime(epMin))}</span>` : '') +
+              (e.rating > 0 ? `<span class="ep-rate" dir="ltr">★ ${(+e.rating).toFixed(1)}</span>` : '') +
               (hasAnySub(e) ? `<span class="ep-cc" title="${esc(t('subsInfo', { v: e.subAr ? (e.sub ? t('subsEnAr') : t('subsArOriginal')) : t('subsAvailable') }))}">CC</span>` : '') +
               (e.source ? `<span class="ep-src">${esc(e.source)}${e.quality ? ' · ' + esc(e.quality) : ''}</span>` : '') +
               (inProg ? `<span class="ep-prog">${esc(t('watchedPct', { p: Math.round(progressPct(c.pr)) }))}</span>` : '') +
@@ -3537,6 +3614,13 @@
       if (!item || P.open) return;
       if (item._resume) openPlayer(item, { resume: item._resume }); else goTitle(item);
     });
+    // إخفاء صور الحلقات التالفة إن فشل تحميلها من TMDB
+    document.addEventListener('error', (e) => {
+      const img = e.target;
+      if (img && img.tagName === 'IMG' && img.closest && img.closest('.ep-thumb, .ps-thumb')) {
+        img.remove();
+      }
+    }, true);
     // إغلاق القائمة الجانبية عند التنقل بأي رابط داخلي
     document.addEventListener('click', (e) => {
       const a = e.target.closest ? e.target.closest('a[href^="#/"]') : null;

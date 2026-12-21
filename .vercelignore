@@ -1,0 +1,8 @@
+# ملفات لا تُرفع إلى Vercel إطلاقاً (المفاتيح تُضبط من Project Settings → Environment Variables)
+.env
+.env.*
+!.env.example
+.proxy-secret
+.vercel
+*.log
+node_modules

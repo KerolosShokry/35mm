@@ -1,0 +1,7 @@
+.env
+.env.*
+!.env.example
+.proxy-secret
+node_modules/
+*.log
+.vercel

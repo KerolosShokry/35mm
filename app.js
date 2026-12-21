@@ -15,17 +15,20 @@
       s = String(s == null ? '' : s).trim().replace(/\/+$/, '').replace(/\/api$/i, '');
       return /^https?:\/\/[^/\s]+/i.test(s) ? s : '';
     };
+    const isLocal = /^(localhost|127\.0\.0\.1|\[\:\:1\])$/i.test(location.hostname || '');
     const LS_KEY = 'cinemana.apiBase.v1';
     let base = '';
-    try {
-      if (/[?&]api=/.test(location.search)) {
-        const c = clean(new URLSearchParams(location.search).get('api'));
-        if (c) localStorage.setItem(LS_KEY, c); else localStorage.removeItem(LS_KEY);
-        base = c;
-      }
-    } catch (e) { /* تجاهل */ }
+    if (isLocal) {
+      try {
+        if (/[?&]api=/.test(location.search)) {
+          const c = clean(new URLSearchParams(location.search).get('api'));
+          if (c) localStorage.setItem(LS_KEY, c); else localStorage.removeItem(LS_KEY);
+          base = c;
+        }
+      } catch (e) { /* تجاهل */ }
+    }
     if (!base && window.CINEMANA_CONFIG) base = clean(window.CINEMANA_CONFIG.apiBase);
-    if (!base) { try { base = clean(localStorage.getItem(LS_KEY)); } catch (e) { /* تجاهل */ } }
+    if (!base && isLocal) { try { base = clean(localStorage.getItem(LS_KEY)); } catch (e) { /* تجاهل */ } }
     return base;
   })();
   const API = API_ROOT + '/api';
@@ -47,7 +50,8 @@
       brandName: '35mm', brandAria: '35mm — Home',
       titleHome: '35mm | Watch Movies & TV Series Free', titleMovies: 'Movies | 35mm',
       titleSeries: 'TV Series | 35mm', titleWatchlist: 'My List | 35mm', titleSearch: 'Search | 35mm',
-      titleRankings: 'Rankings | 35mm',
+      titleRankings: 'Rankings | 35mm', titlePrivacy: 'Privacy Policy | 35mm', titleTerms: 'Terms of Use | 35mm',
+      navPrivacy: 'Privacy Policy', navTerms: 'Terms of Use', legalNav: 'Legal',
       metaDesc: '35mm: stream trending movies and full TV series free in your browser — catalog by TMDB, streams aggregated from open VOD sources.',
       openMenu: 'Open menu', closeMenu: 'Close menu', menu: 'Menu', mainNav: 'Main navigation',
       navHome: 'Home', navMovies: 'Movies', navSeries: 'TV Series', navRankings: 'Rankings', navWatchlist: 'My List',
@@ -136,7 +140,8 @@
       brandName: '35mm', brandAria: '35mm — الرئيسية',
       titleHome: '35mm | مشاهدة أفلام ومسلسلات مجاناً', titleMovies: 'أفلام | 35mm',
       titleSeries: 'مسلسلات | 35mm', titleWatchlist: 'قائمتي | 35mm', titleSearch: 'بحث | 35mm',
-      titleRankings: 'الترتيب | 35mm',
+      titleRankings: 'الترتيب | 35mm', titlePrivacy: 'سياسة الخصوصية | 35mm', titleTerms: 'شروط الاستخدام | 35mm',
+      navPrivacy: 'سياسة الخصوصية', navTerms: 'شروط الاستخدام', legalNav: 'روابط قانونية',
       metaDesc: '35mm: شاهد الأفلام الرائجة والمسلسلات كاملة مجاناً داخل متصفحك — الكتالوج من TMDB والمصادر مجمّعة من خدمات VOD مفتوحة.',
       openMenu: 'فتح القائمة', closeMenu: 'إغلاق القائمة', menu: 'القائمة', mainNav: 'التنقل الرئيسي',
       navHome: 'الرئيسية', navMovies: 'أفلام', navSeries: 'مسلسلات', navRankings: 'الترتيب', navWatchlist: 'قائمتي',
@@ -255,7 +260,8 @@
   };
 
   const ROUTE_TITLES = {
-    home: 'titleHome', movies: 'titleMovies', series: 'titleSeries', rankings: 'titleRankings', watchlist: 'titleWatchlist', search: 'titleSearch',
+    home: 'titleHome', movies: 'titleMovies', series: 'titleSeries', rankings: 'titleRankings',
+    watchlist: 'titleWatchlist', search: 'titleSearch', privacy: 'titlePrivacy', terms: 'titleTerms',
   };
   const RANK_YEAR_MIN = 1970;
 
@@ -3458,6 +3464,213 @@
     };
   }
 
+  /* ======================= الصفحات القانونية (الخصوصية والشروط) ======================= */
+  const LEGAL = {
+    privacy: {
+      en: {
+        title: 'Privacy Policy',
+        updated: 'Last updated: December 21, 2026',
+        intro: '35mm is designed with privacy in mind. You do not need an account, email address, or payment details to browse or watch content on this site.',
+        sections: [
+          {
+            h: '1. Data We Collect',
+            p: ['We do not collect, sell, or store personal profiles on our servers. There are no sign-ups, login forms, newsletters, or tracking cookies operated by 35mm.'],
+          },
+          {
+            h: '2. Local Browser Storage',
+            p: ['To remember your preferences and viewing progress, 35mm stores data strictly on your own device using your browser’s localStorage and IndexedDB:'],
+            list: [
+              'Interface language preference (English or Arabic).',
+              'My List (saved movies and TV series).',
+              'Watch progress (last season, episode, and playback timestamp).',
+              'Player preferences (volume, mute state, playback speed, subtitle language).',
+              'Cached subtitle files and auto-translations (stored temporarily in IndexedDB for up to 7 days).',
+            ],
+            note: 'You can clear all saved data at any time by clearing site data in your browser settings.',
+          },
+          {
+            h: '3. Server Logs & Technical Requests',
+            p: ['When your browser requests pages, catalog metadata, subtitles, or proxied media streams, standard technical request data (such as IP address, user agent, requested URL, and timestamp) may be processed temporarily by our hosting provider (e.g., Vercel or the Node server host) for routing, security, and abuse prevention.'],
+          },
+          {
+            h: '4. Third-Party Services',
+            p: ['35mm relies on external services to deliver catalog data, typography, subtitles, translations, and video streams. Those services operate under their own privacy policies:'],
+            list: [
+              'TMDB (The Movie Database) — catalog metadata, posters, backdrops, and episode guides. This product uses the TMDB API but is not endorsed or certified by TMDB.',
+              'Google Fonts — web typography loaded directly from Google.',
+              'Subtitle providers (OpenSubtitles / Stremio subtitle mirror) — subtitle text fetched via our server.',
+              'Google Translate — called from your browser only when auto-translating English subtitles into Arabic and no native Arabic subtitle is available.',
+              'Third-party VOD stream hosts — media playlists and segments fetched through our signed proxy endpoint.',
+            ],
+          },
+          {
+            h: '5. Children’s Privacy',
+            p: ['35mm does not knowingly collect any personal information from anyone, including children under 13. Adult catalog titles are excluded from TMDB discovery and search queries.'],
+          },
+          {
+            h: '6. Changes to This Policy',
+            p: ['We may update this Privacy Policy from time to time. Changes take effect as soon as they are posted on this page with an updated date.'],
+          },
+        ],
+      },
+      ar: {
+        title: 'سياسة الخصوصية',
+        updated: 'آخر تحديث: 21 ديسمبر 2026',
+        intro: 'تم تصميم 35mm مع مراعاة الخصوصية. لا تحتاج إلى إنشاء حساب أو إدخال بريد إلكتروني أو بيانات دفع لتصفح الموقع أو المشاهدة.',
+        sections: [
+          {
+            h: '1. البيانات التي نجمعها',
+            p: ['نحن لا نجمع ولا نبيع ولا نخزّن أي ملفات شخصية أو حسابات مستخدمين على خوادمنا. لا توجد تسجيلات دخول أو نشرات بريدية أو ملفات تتبّع (\u2066Tracking Cookies\u2069) خاصة بـ \u206635mm\u2069.'],
+          },
+          {
+            h: '2. التخزين المحلي في المتصفح',
+            p: ['لحفظ تفضيلاتك وتقدّم المشاهدة، يخزّن الموقع بيانات محلياً على جهازك فقط عبر التخزين المحلي (\u2066localStorage\u2069) وقاعدة البيانات (\u2066IndexedDB\u2069):'],
+            list: [
+              'لغة الواجهة (الإنجليزية أو العربية).',
+              '«قائمتي» (الأفلام والمسلسلات المحفوظة).',
+              'تقدّم المشاهدة (الموسم والحلقة وزمن التوقف).',
+              'إعدادات المشغّل (الصوت، الكتم، سرعة التشغيل، تفضيل الترجمة).',
+              'ملفات الترجمة والترجمات الآلية المؤقتة (تُحفظ في \u2066IndexedDB\u2069 لمدة أقصاها 7 أيام).',
+            ],
+            note: 'يمكنك حذف جميع البيانات المحفوظة في أي وقت من خلال مسح بيانات الموقع في إعدادات متصفحك.',
+          },
+          {
+            h: '3. سجلات الخادم والطلبات التقنية',
+            p: ['عند تحميل الصفحات أو بيانات الكتالوج أو الترجمة أو تمرير البث عبر البروكسي، قد يعالج مزوّد الاستضافة (مثل \u2066Vercel\u2069 أو خادم \u2066Node\u2069) بيانات الطلب التقنية المعتادة (مثل عنوان \u2066IP\u2069، نوع المتصفح، الرابط المطلوب، والتوقيت) بشكل مؤقت لأغراض التوجيه والأمان ومنع إساءة الاستخدام.'],
+          },
+          {
+            h: '4. خدمات الطرف الثالث',
+            p: ['يعتمد \u206635mm\u2069 على خدمات خارجية لتوفير البيانات والخطوط والترجمات والبث، وتخضع هذه الخدمات لسياسات الخصوصية الخاصة بها:'],
+            list: [
+              'قاعدة بيانات الأفلام (\u2066TMDB\u2069): بيانات الكتالوج والصور ومعلومات الحلقات. يستخدم هذا الموقع واجهة \u2066TMDB\u2069 لكنه غير تابع لها ولا معتمد منها.',
+              'خطوط \u2066Google Fonts\u2069: خطوط الويب التي تُحمَّل مباشرة من \u2066Google\u2069.',
+              'خدمات الترجمة (\u2066OpenSubtitles / Stremio\u2069): لجلب ملفات الترجمة عبر الخادم.',
+              'خدمة \u2066Google Translate\u2069: تُستخدم من المتصفح فقط عند ترجمة الترجمة الإنجليزية إلى العربية آلياً في حال عدم توفّر ترجمة عربية أصلية.',
+              'خوادم بث \u2066VOD\u2069 خارجية: تُمرَّر قوائم ومقاطع البث منها عبر بروكسي موقّع.',
+            ],
+          },
+          {
+            h: '5. خصوصية الأطفال',
+            p: ['لا يجمع 35mm عمداً أي بيانات شخصية من أي شخص بما في ذلك الأطفال دون سن 13 عاماً، كما يتم استبعاد المحتوى للبالغين من استعلامات الكتالوج والبحث في TMDB.'],
+          },
+          {
+            h: '6. تحديثات السياسة',
+            p: ['قد نقوم بتحديث سياسة الخصوصية من وقت لآخر، وتصبح التعديلات سارية فور نشرها في هذه الصفحة مع تحديث التاريخ أعلاه.'],
+          },
+        ],
+      },
+    },
+    terms: {
+      en: {
+        title: 'Terms of Use',
+        updated: 'Last updated: December 21, 2026',
+        intro: 'By accessing or using 35mm, you agree to be bound by these Terms of Use. If you do not agree with any part of these terms, please do not use the site.',
+        sections: [
+          {
+            h: '1. Nature of the Service',
+            p: ['35mm is a catalog and streaming interface. Metadata, artwork, ratings, and episode information are provided by TMDB. 35mm does not host, upload, store, or distribute any video files on its own servers; playable streams are aggregated from publicly reachable third-party sources and routed via a signed proxy endpoint for browser playback compatibility.'],
+          },
+          {
+            h: '2. Copyright & Takedown Requests',
+            p: ['35mm respects intellectual property rights. Because video files are hosted by independent third parties, copyright holders should direct removal requests for underlying files to the originating host. If you believe a title reference or external source link displayed by this site should be removed or disabled, please contact the site administrator operating this deployment with the title URL and proof of ownership.'],
+          },
+          {
+            h: '3. Acceptable Use',
+            p: ['You agree to use 35mm only for lawful, personal, non-commercial viewing, and you agree not to:'],
+            list: [
+              'Abuse, overload, or bypass the signed proxy endpoint (/api/vod/proxy).',
+              'Scrape, mirror, or redistribute the service or API responses programmatically without permission.',
+              'Attempt to probe, exploit, or interfere with the site’s servers, source files, or security controls.',
+            ],
+          },
+          {
+            h: '4. Third-Party Content & Availability',
+            p: ['External streams, subtitles, and metadata come from third-party providers beyond our control. We do not guarantee the availability, accuracy, video quality, language, or legality of any third-party stream in your jurisdiction. You are responsible for ensuring your use complies with the laws of your country.'],
+          },
+          {
+            h: '5. Disclaimer of Warranties',
+            p: ['The site and all features are provided “as is” and “as available” without warranties of any kind, express or implied, including merchantability, fitness for a particular purpose, or uninterrupted operation.'],
+          },
+          {
+            h: '6. Limitation of Liability',
+            p: ['To the maximum extent permitted by law, 35mm and its operators shall not be liable for any direct, indirect, incidental, or consequential damages arising from your use of, or inability to use, the site or any third-party content referenced through it.'],
+          },
+          {
+            h: '7. Modifications',
+            p: ['We may modify these Terms of Use at any time without prior notice. Continued use of the site after updates are published constitutes acceptance of the revised terms.'],
+          },
+        ],
+      },
+      ar: {
+        title: 'شروط الاستخدام',
+        updated: 'آخر تحديث: 21 ديسمبر 2026',
+        intro: 'بدخولك إلى موقع 35mm أو استخدامه، فإنك توافق على الالتزام بشروط الاستخدام هذه. إذا كنت لا توافق على أي جزء منها، يُرجى عدم استخدام الموقع.',
+        sections: [
+          {
+            h: '1. طبيعة الخدمة',
+            p: ['35mm هو واجهة تصفح ومشاهدة فقط. يتم جلب البيانات والصور والتقييمات وتفاصيل الحلقات من TMDB. لا يستضيف الموقع ولا يرفع ولا يخزّن أي ملفات فيديو على خوادمه الخاصة؛ إذ تُجمَّع روابط البث من مصادر خارجية وتُمرَّر عبر بروكسي موقّع لضمان توافق التشغيل داخل المتصفح.'],
+          },
+          {
+            h: '2. حقوق الملكية الفكرية وطلبات الإزالة',
+            p: ['يحترم 35mm حقوق الملكية الفكرية. وبما أن ملفات الفيديو مستضافة لدى أطراف ثالثة مستقلة، ينبغي توجيه طلبات حذف الملفات الأصلية إلى الجهة المستضيفة لها مباشرة. وإذا رأيت أن هناك مرجعاً أو رابط مصدر خارجي يجب تعطيله أو إزالته من هذا الموقع، يُرجى التواصل مع مشغّل الموقع مرفقاً رابط الصفحة وإثبات الملكية.'],
+          },
+          {
+            h: '3. الاستخدام المقبول',
+            p: ['توافق على استخدام 35mm للمشاهدة الشخصية غير التجارية وبشكل قانوني فقط، وتتعهد بعدم:'],
+            list: [
+              'إساءة استخدام أو إغراق أو محاولة تجاوز توقيع نقطة البروكسي (\u2066/api/vod/proxy\u2069).',
+              'جمع البيانات (\u2066Scraping\u2069) أو إعادة توزيع الخدمة أو استجابات الـ \u2066API\u2069 آلياً دون إذن.',
+              'محاولة فحص أو استغلال أو تعطيل خوادم الموقع أو ملفاته أو إجراءات الأمان الخاصة به.',
+            ],
+          },
+          {
+            h: '4. محتوى الطرف الثالث والتوفّر',
+            p: ['تأتي مصادر البث والترجمات والبيانات من مزوّدين خارجيين خارج نطاق سيطرتنا. لا نضمن استمرارية أو دقة أو جودة أو لغة أو قانونية أي بث خارجي في بلدك، وتقع على عاتقك مسؤولية التأكد من توافق استخدامك مع القوانين المحلية المعمول بها.'],
+          },
+          {
+            h: '5. إخلاء المسؤولية عن الضمانات',
+            p: ['يُقدَّم الموقع وجميع ميزاته «كما هو» و«حسب التوفّر» دون أي ضمانات صريحة أو ضمنية، بما في ذلك ضمان التشغيل المستمر أو الملاءمة لغرض معيّن.'],
+          },
+          {
+            h: '6. حدود المسؤولية',
+            p: ['إلى أقصى حد يسمح به القانون، لا يتحمل موقع 35mm أو مشغّلوه أي مسؤولية عن أي أضرار مباشرة أو غير مباشرة أو عرضية تنشأ عن استخدامك للموقع أو عدم القدرة على استخدامه أو عن أي محتوى تابع لأطراف ثالثة.'],
+          },
+          {
+            h: '7. تعديل الشروط',
+            p: ['يحق لنا تعديل شروط الاستخدام في أي وقت دون إشعار مسبق، ويُعد استمرارك في استخدام الموقع بعد نشر التعديلات موافقةً على الشروط المحدّثة.'],
+          },
+        ],
+      },
+    },
+  };
+
+  function renderLegal(kind) {
+    const doc = (LEGAL[kind] && (LEGAL[kind][LANG] || LEGAL[kind].en)) || LEGAL.privacy.en;
+    const isPrivacy = kind === 'privacy';
+    const body = doc.sections.map((s) => (
+      '<section class="legal-sec">' +
+        `<h2>${esc(s.h)}</h2>` +
+        (s.p || []).map((txt) => `<p>${esc(txt)}</p>`).join('') +
+        (s.list ? `<ul>${s.list.map((li) => `<li>${esc(li)}</li>`).join('')}</ul>` : '') +
+        (s.note ? `<p class="legal-note">${esc(s.note)}</p>` : '') +
+      '</section>'
+    )).join('');
+
+    UI.app.innerHTML =
+      '<div class="legal">' +
+        '<div class="legal-hd">' +
+          '<div class="seg legal-tabs" role="tablist">' +
+            `<a class="legal-tab${isPrivacy ? ' on' : ''}" href="#/privacy" role="tab" aria-selected="${isPrivacy ? 'true' : 'false'}">${esc(t('navPrivacy'))}</a>` +
+            `<a class="legal-tab${!isPrivacy ? ' on' : ''}" href="#/terms" role="tab" aria-selected="${!isPrivacy ? 'true' : 'false'}">${esc(t('navTerms'))}</a>` +
+          '</div>' +
+          `<h1 class="page-title">${esc(doc.title)}</h1>` +
+          `<p class="legal-updated">${esc(doc.updated)}</p>` +
+          `<p class="legal-intro">${esc(doc.intro)}</p>` +
+        '</div>' +
+        `<div class="legal-card">${body}</div>` +
+      '</div>';
+  }
+
   /* ======================= التوجيه ======================= */
   function parseHash() {
     const h = location.hash.replace(/^#\/?/, '');
@@ -3480,7 +3693,7 @@
 
   function router() {
     const { path, params, id } = parseHash();
-    const name = ['home', 'movies', 'series', 'rankings', 'watchlist', 'search', 'title'].includes(path) ? path : 'home';
+    const name = ['home', 'movies', 'series', 'rankings', 'watchlist', 'search', 'title', 'privacy', 'terms'].includes(path) ? path : 'home';
     currentRoute = name;
     heroSync = null;
     refreshContinue = () => {};
@@ -3501,6 +3714,8 @@
       case 'rankings': renderRankings(params); break;
       case 'search': renderSearch(params); break;
       case 'watchlist': renderWatchlist(); break;
+      case 'privacy': renderLegal('privacy'); break;
+      case 'terms': renderLegal('terms'); break;
       case 'title':
         if (id) { titleToken++; renderTitle(id, params); } else renderHome();
         break;

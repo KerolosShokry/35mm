@@ -3,5 +3,6 @@
 !.env.example
 .proxy-secret
 node_modules/
+public/
 *.log
 .vercel

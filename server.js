@@ -40,10 +40,18 @@ const PRIVATE_FILES = new Set([
 ]);
 const PRIVATE_DIRS = new Set(['lib', 'api', 'node_modules', '.git']);
 
+const SECURITY_HEADERS = {
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'SAMEORIGIN',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
+};
+
 function sendJson(res, status, obj) {
   if (res.headersSent || res.destroyed || res.writableEnded) return;
   const body = Buffer.from(JSON.stringify(obj));
   res.writeHead(status, {
+    ...SECURITY_HEADERS,
     'Content-Type': 'application/json; charset=utf-8',
     'Content-Length': body.length,
     'Cache-Control': 'no-store',
@@ -122,6 +130,7 @@ function serveStatic(req, res, pathname) {
     const type = MIME[ext] || 'application/octet-stream';
     const etag = `W/"${st.size.toString(16)}-${Math.floor(st.mtimeMs).toString(16)}"`;
     const headers = {
+      ...SECURITY_HEADERS,
       'Content-Type': type,
       // ETag + no-cache, must-revalidate: المتصفح يتحقق دائماً فلا تبقى نسخ قديمة من app.js/style.css بعد التحديث
       'Cache-Control': 'no-cache, must-revalidate',
@@ -239,6 +248,7 @@ async function handleApi(req, res, u) {
       const body = Buffer.from(text, 'utf8');
       if (res.headersSent || res.destroyed || res.writableEnded) return;
       res.writeHead(200, {
+        ...SECURITY_HEADERS,
         'Content-Type': 'text/plain; charset=utf-8',
         'Content-Length': body.length,
         'Cache-Control': fresh ? 'no-store' : 'public, max-age=1800',

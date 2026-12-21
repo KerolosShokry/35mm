@@ -1,6 +1,8 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
+  "buildCommand": "rm -rf public && mkdir -p public/vendor && cp index.html style.css app.js config.js public/ && cp vendor/hls.min.js public/vendor/",
+  "outputDirectory": "public",
   "regions": ["sin1"],
   "functions": {
     "api/index.js": {
@@ -8,6 +10,15 @@
     }
   },
   "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        { "key": "X-Content-Type-Options", "value": "nosniff" },
+        { "key": "X-Frame-Options", "value": "SAMEORIGIN" },
+        { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
+        { "key": "Permissions-Policy", "value": "camera=(), microphone=(), geolocation=()" }
+      ]
+    },
     {
       "source": "/",
       "headers": [

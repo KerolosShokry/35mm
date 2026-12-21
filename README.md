@@ -1,182 +1,199 @@
 # 35mm
 
-منصة بث لمشاهدة الأفلام والمسلسلات مباشرة داخل المتصفح بنفس أسلوب `101movies.cc`: كتالوج من **TMDB**، ومصادر بث مجمّعة من خدمات **VOD من نوع MacCMS** تُحلّ إلى روابط `m3u8` وتُمرَّر عبر بروكسي موقّع على الخادم. الواجهة ثنائية اللغة: **الإنجليزية افتراضية (LTR)** ويمكن التبديل إلى **العربية (RTL)** من زر اللغة.
+<p align="center">
+  <strong>Zero-dependency movie &amp; TV streaming SPA powered by TMDB, MacCMS VOD aggregation, and an HMAC-signed HLS proxy.</strong>
+</p>
 
-> ⚠️ **مطلوب مفتاح TMDB للتشغيل**: لا يوجد مفتاح مضمّن. أنشئ ملف `.env` بجانب `server.js` وضع فيه `TMDB_TOKEN` (v4 Read Access Token) أو `TMDB_API_KEY` (v3). بدونهما يعمل الموقع لكن كل طلبات الكتالوج تُرجع خطأ `503` برسالة توضّح ذلك.
+<p align="center">
+  <img alt="Node.js" src="https://img.shields.io/badge/Node.js-%3E%3D18-339933?logo=node.js&logoColor=white">
+  <img alt="Dependencies" src="https://img.shields.io/badge/Dependencies-0-0b0b10">
+  <img alt="hls.js" src="https://img.shields.io/badge/hls.js-1.6.13-e02424">
+  <img alt="i18n" src="https://img.shields.io/badge/i18n-EN%20(LTR)%20%7C%20AR%20(RTL)-2563eb">
+  <img alt="Deploy" src="https://img.shields.io/badge/Deploy-Vercel%20Ready-000000?logo=vercel&logoColor=white">
+</p>
 
-## التشغيل
+---
 
-```powershell
-node server.js
-# ثم افتح http://localhost:8787
-```
+**35mm** is a fast, bilingual (**English LTR** by default, switchable to **Arabic RTL**) web interface for browsing movies and TV series and playing streams directly in the browser.
 
-- لا يحتاج أي حزم (`npm install` غير مطلوب) — Node.js 18+ فقط (يستخدم `fetch` العالمي).
-- فتح `index.html` مباشرة أو رفعه وحده على استضافة ثابتة **لا يعمل** لأن الواجهة تتصل بـ `/api/*`؛ لا بد من تشغيل `server.js` (Node.js) وربط الواجهة به كما في قسم النشر أدناه.
+- **Catalog & metadata:** fetched and normalized via [TMDB](https://www.themoviedb.org/) (posters, backdrops, episode stills, overviews, ratings, runtimes, studios, and taglines).
+- **Stream resolution:** aggregates MacCMS-compatible VOD endpoints into HLS (`.m3u8`) playlists, checks playback duration against TMDB runtime to filter out wrong cuts, and signs every playlist/segment/key URL through an internal HMAC-SHA256 proxy.
+- **Subtitles:** fetches native **English** and **Arabic** subtitles via OpenSubtitles REST + Stremio's UTF-8 mirror, with automatic client-side Google Translate fallback (cached in IndexedDB for 7 days) when no native Arabic track is found.
+- **Zero npm dependencies:** built purely with Node.js built-in modules (`http`, `fs`, `path`, `zlib`, `crypto`, global `fetch`) and a vanilla HTML/CSS/JS frontend with bundled `hls.js`.
 
-### النشر على Vercel (جاهز)
+---
 
-المشروع مهيأ للنشر على Vercel مباشرة من GitHub أو بـ `vercel` CLI بدون أي إعداد في لوحة التحكم:
+## Features
 
-- `api/index.js`: دالة Vercel Serverless التي تستدعي نفس معالج `server.js` (الخادم لا يفتح منفذاً عند استيراده).
-- `vercel.json`: يحوّل كل `/api/*` إلى `/api`, يشغّل الدالة في `sin1` بمدة أقصاها 60 ثانية, ويحجب الملفات الداخلية (`server.js`, `lib/`, `providers.js`, `package.json`).
-- `app.js` و`config.js` و`style.css` و`vendor/hls.min.js` و`index.html` تُقدَّم كملفات ثابتة من CDN.
-- `.vercelignore`: يمنع رفع `.env` و`.proxy-secret` إلى Vercel.
+- **Home & Discovery:** rotating hero carousel (top 5 trending titles), automatic **Continue Watching** row, curated movie & TV shelves, genre & sort filters (`Trending`, `Top Rated`, `Recent`), and paginated infinite loading.
+- **Rankings (`#/rankings`):** numbered Movie & TV charts filtered by genre and release year (`1970`–present).
+- **Smart Search:** unified movie & TV search with noise filtering (excludes documentaries, podcasts, behind-the-scenes, shorts, and low-vote clutter when major titles match) and regional/Asian catalog filtering.
+- **Rich Title Pages (`#/title/{id}?type=movie|series`):** TMDB backdrops, taglines, studios, cast/director/creator credits, lazy per-season episode guides with TMDB still thumbnails, overviews, ratings, runtimes, `CC` badges, and manual retry bypassing caches.
+- **Fast Watch Unlock (`fast=1`):** returns the first playable source(s) early while remaining providers and subtitles finish silently in the background, plus automatic fallback switching if the active source fails.
+- **Custom HLS Player:** custom seek bar, ±10s skip, previous/next episode, playback speed (`0.5×`–`2×`), Picture-in-Picture, fullscreen, volume/mute memory, auto-play next episode, keyboard shortcuts (`Space`/`K`, `←`/`→`, `↑`/`↓`, `M`, `F`, `C`, `Home`/`End`, `Esc`), and bilingual subtitles.
+- **My List & Progress:** client-side watchlist and resume timestamps keyed safely by `movie:{id}` / `tv:{id}` with automatic metadata refresh.
+- **Built-in Legal Pages:** bilingual **Privacy Policy** (`#/privacy`) and **Terms of Use** (`#/terms`) linked from the footer.
 
-الخطوات:
-1. ارفع ملفات المشروع إلى المستودع (لا ترفع `.env` أو `.proxy-secret`).
-2. في Vercel → Project → Settings → **Environment Variables** أضف:
-   - `TMDB_API_KEY` (أو `TMDB_TOKEN`) — إلزامي.
-   - `PROXY_SECRET` — قيمة عشوائية طويلة (مستحسن؛ وإن تُركت يُشتق سر ثابت من مفتاح TMDB تلقائياً على النظام للقراءة فقط).
-3. أعد النشر (Redeploy). للتأكد افتح `https://your-domain/api/health` — يجب أن يرجع `{"ok":true,"tmdb":"configured","sources":10,"build":"..."}` حيث `build` هو أول 7 أحرف من كوميت GitHub الذي يخدمه النشر فعلاً؛ إن اختلف عن آخر كوميت عندك فالنطاق مربوط بنشر قديم.
-   - إذا ظهرت رسالة «Content service is not configured» فالخادم يعمل لكن المتغير غير موجود في البيئة: أضف `TMDB_API_KEY` من Settings → Environment Variables ثم اعمل **Redeploy** جديداً (إضافة المتغير لا تُطبَّق على نشر قديم).
-   - إذا ظهر `tmdb: missing` في `/api/health` فراجع اسم المتغير (بدون مسافات أو علامات اقتباس في القيمة).
-4. لا تستخدم `app.js` كنقطة دخول للدالة؛ هو تطبيق المتصفح فقط. أي `vercel.json` أو ملفات `api/` قديمة مختلفة يجب حذفها.
+---
 
-> 🔐 **لا ترفع `.env` أو `.proxy-secret` إلى GitHub أبداً** — حتى في مستودع خاص. إن رُفع أحدهما فالطريقة الوحيدة للإصلاح هي إلغاء المفتاح من TMDB وإنشاء مفتاح جديد، ثم حذف الملف من المستودع (الحذف من آخر كوميت لا يمحو القيمة من تاريخ المستودع).
+## Quick Start (Local)
 
-### النشر على دومين آخر (Render / Railway / VPS / استضافة ثابتة + Node)
+**Requirements:** Node.js **18+** (no `npm install` needed) and a [TMDB API key or Read Access Token](https://www.themoviedb.org/settings/api).
 
-الموقع جزءان: **واجهة ثابتة** (`index.html`, `style.css`, `app.js`, `config.js`, `vendor/hls.min.js`) و**خادم Node** (`server.js`, `lib/`, `providers.js`). استضافة PHP/ثابتة مثل InfinityFree لا تستطيع تشغيل `server.js`، لذلك اختر أحد الخيارين:
-
-**1) خادم Node واحد يقدّم كل شيء (الأبسط):** ارفع المشروع كاملاً على Render / Railway / Koyeb / VPS (أي استضافة Node 18+).
-- أمر التشغيل: `npm start` أو `node server.js`.
-- متغيرات البيئة المطلوبة: `TMDB_API_KEY` (أو `TMDB_TOKEN`)، و`PROXY_SECRET` بقيمة عشوائية طويلة، و`PUBLIC_BASE_URL=https://your-domain` (مهم خلف البروكسي العكسي).
-- `PORT` يضبطه مزوّد الاستضافة غالباً تلقائياً؛ `server.js` يقرأه من البيئة.
-- لا ترفع `.env` أو `.proxy-secret`؛ اضبط القيم من لوحة متغيرات الاستضافة.
-
-**2) واجهة على استضافة ثابتة + خادم Node على نطاق آخر (مثل InfinityFree + Render):**
-1. ارفع خادم Node على استضافة Node واحصل على عنوانه، مثلاً `https://35mm-api.onrender.com`، واضبط `PUBLIC_BASE_URL` على هذا العنوان.
-2. ارفع ملفات الواجهة الخمسة فقط إلى الاستضافة الثابتة: `index.html`, `style.css`, `app.js`, `config.js`, `vendor/hls.min.js` (لا ترفع `server.js` أو `lib/` أو `providers.js` أو `.env` أو `.proxy-secret`).
-3. افتح `config.js` وضع عنوان الخادم في `apiBase`:
-   ```js
-   window.CINEMANA_CONFIG = { apiBase: 'https://35mm-api.onrender.com' };
+1. Copy `.env.example` to `.env`:
+   ```bash
+   cp .env.example .env
    ```
-   أو بدون تعديل الملف: افتح الموقع مرة واحدة بهذا الشكل فيُحفظ العنوان في المتصفح:
-   `https://your-domain/?api=https://35mm-api.onrender.com`
-   (لفتح `?api=` فارغاً يمسح العنوان المحفوظ.)
-4. إذا كانت الواجهة على `https` يجب أن يكون الخادم أيضاً على `https` (المتصفح يمنع الطلبات المختلطة). الخادم يرسل ترويسات CORS ويحوّل روابط البروكسي والترجمة تلقائياً إلى روابط مطلقة على عنوانه العام، فلا تحتاج أي إعداد إضافي.
+2. Add either `TMDB_TOKEN` (v4 Read Access Token, recommended) or `TMDB_API_KEY` (v3 key) to `.env`.
+3. Start the server:
+   ```bash
+   node server.js
+   ```
+4. Open **http://localhost:8787**
 
-### متغيرات البيئة (`.env` أو متغيرات النظام)
+> **Note:** Opening `index.html` directly from disk will not work because the frontend talks to `/api/*`. Always run it through `server.js` or deploy it with `api/index.js`.
 
-| المتغير | الوصف | الافتراضي |
-|---|---|---|
-| `TMDB_TOKEN` | v4 Read Access Token (يُرسل كـ `Authorization: Bearer`) | — |
-| `TMDB_API_KEY` | v3 API Key (يُرسل كـ `?api_key=`) | — |
-| `PORT` | منفذ الخادم | `8787` |
-| `HOST` | عنوان الاستماع | `0.0.0.0` |
-| `PROXY_SECRET` | سر توقيع روابط البروكسي (يُحفظ تلقائياً في `.proxy-secret` إن لم يُضبط) | عشوائي محفوظ |
-| `PROXY_TTL_SEC` | صلاحية روابط البروكسي الموقّعة بالثواني | `21600` |
-| `UPSTREAM_TIMEOUT_MS` | مهلة طلبات TMDB/المصادر | `10000` |
-| `VOD_SOURCES` | قائمة مصادر JSON تتجاوز `providers.js` | — |
-| `PUBLIC_BASE_URL` | العنوان العام لخادم Node (لبناء روابط البروكسي والترجمة المطلقة عند نشر الواجهة على نطاق منفصل أو خلف بروكسي عكسي)؛ إن تُرك فارغاً يُستنتج من ترويسات الطلب | — |
-| `TMDB_BASE` | عنوان TMDB API (للاختبار) | `https://api.themoviedb.org/3` |
-| `TMDB_LANG` | لغة بيانات TMDB | `en-US` |
+---
 
-راجع `.env.example` للقالب.
+## Deployment
 
-## المعمارية
+### Vercel (Recommended)
 
-```
-server.js          معالج HTTP (ملفات ثابتة + /api/*) ونقطة التشغيل المحلي `node server.js`
-lib/config.js      قراءة .env/البيئة، سر البروكسي، قائمة مصادر VOD
-lib/cache.js       TTLCache + دمج الطلبات المتزامنة (single-flight)
-lib/tmdb.js        وسيط TMDB: trending/discover/search/detail/season + تطبيع الحقول
-lib/vod.js         حلّال VOD: بحث MacCMS، تقييم النتائج، فحص m3u8، ترجمات OpenSubtitles
-lib/t2s.js         جدول تحويل الصينية التقليدية إلى المبسطة (من OpenCC، رخصة Apache-2.0)
-lib/proxy.js       روابط بروكسي موقّعة بـ HMAC، إعادة كتابة manifests، بث مع Range
-providers.js       قائمة مصادر MacCMS العشرة (أولوية + endpoint)
-server.js          نقطة التشغيل المحلي (يُستدعى فقط عند `node server.js`) + تصدير handler
-api/index.js       مدخل Vercel Serverless (يستدعي handler من server.js)
-vercel.json        إعداد Vercel: rewrites للـ /api، المدة، المنطقة، حجب الملفات الداخلية
-.vercelignore      ملفات لا تُرفع إلى Vercel (.env، .proxy-secret)
-vendor/hls.min.js  hls.js 1.6.13 مُضمّن محلياً
-app.js             تطبيق الصفحة الواحدة (كاتالوج، صفحة المحتوى، المشغّل، الترجمة)
-config.js          إعداد نشر الواجهة: apiBase (عنوان خادم Node إن كان على نطاق منفصل)
-index.html         الهيكل (نصوص إنجليزية افتراضية + data-i18n)
-style.css          التنسيقات (تدعم RTL/LTR)
+The project is preconfigured for Vercel Serverless Functions:
+
+- `vercel.json` builds a clean `public/` output directory containing **only the 5 frontend assets** (`index.html`, `style.css`, `app.js`, `config.js`, `vendor/hls.min.js`) so backend files (`server.js`, `providers.js`, `lib/*`) are never exposed publicly by the CDN.
+- `api/index.js` reuses the `handler` exported by `server.js` (configured in `sin1` with `maxDuration: 60`).
+- Security headers (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`) and `Cache-Control: no-cache, must-revalidate` for app shell files are applied automatically.
+
+**Steps:**
+1. Push the repository to GitHub (never commit `.env` or `.proxy-secret`).
+2. Import the repository into Vercel.
+3. Under **Project → Settings → Environment Variables**, configure:
+   - `TMDB_API_KEY` or `TMDB_TOKEN` *(required)*
+   - `PROXY_SECRET` *(recommended: a long random hex string; otherwise derived deterministically from your TMDB credentials on read-only filesystems)*
+4. Confirm **Project → Settings → General → Build & Output Settings** has no override conflicting with `Output Directory: public`.
+5. Deploy (or **Redeploy** after adding env vars) and verify:
+   - `GET /api/health` → `200` with `{"ok":true,"tmdb":"configured","sources":10,"build":"..."}`
+   - `GET /server.js` and `GET /lib/config.js` → `404`
+
+> **Bandwidth tip:** Video segments stream through `/api/vod/proxy`. On Vercel's Hobby plan, heavy video streaming from many concurrent viewers can consume Fast Origin Transfer / bandwidth quotas quickly. For high traffic, consider a dedicated Node host or VPS.
+
+### Self-Hosting (Render / Railway / VPS)
+
+```bash
+npm start
+# or: node server.js
 ```
 
-### مسار المشاهدة
+Set `TMDB_TOKEN` (or `TMDB_API_KEY`), `PROXY_SECRET`, and `PUBLIC_BASE_URL=https://your-domain` in your host's environment variables. `PORT` is read automatically.
 
-1. **الكتالوج**: `GET /api/tmdb/trending|discover|search` ثم `GET /api/tmdb/{movie|tv}/{id}` (يُضاف `credits,external_ids,translations,alternative_titles` لاستخراج العناوين الصينية والبديلة والمخرج/المؤلف/طاقم العمل و`imdb_id`).
-   - صفحة الترتيب تستدعي `/api/tmdb/discover/{type}?year={year}&genre={slug}` بترتيب الشعبية، والتصنيف `hk` يُمرَّر كـ `with_origin_country=HK`، وباقي التصنيفات كـ `with_genres` بمعرّفات TMDB (نفس خريطة `101movies.cc`).
-2. **الحل**: `GET /api/vod/resolve?type=movie|tv&id={tmdbId}&season={n}&episode={e}`
-   - يبحث في مصادر MacCMS بالعناوين المرشّحة (`zh_title` والعناوين الصينية البديلة بعد تحويلها للمبسطة عبر `lib/t2s.js`، ثم الإنجليزية/الأصلية؛ للمسلسلات تُضاف `第N季` / `Season N`).
-   - يُرسل عبارات البحث على دفعات متوازية (4 عبارات) مع كاش نتائج لكل مزوّد+عبارة، بدل الانتظار التسلسلي.
-   - يستبعد الكلمات غير المرغوبة (`解说`, `预告`, `花絮` …) ويرتّب النتائج حسب تطابق العنوان + السنة + الموسم + الجودة؛ سنة المسلسل تُقارن بسنة عرض الموسم المطلوب، مع تسامح للمصادر التي تسجّل سنة مختلفة قليلاً أو اسماً بلا رقم موسم.
-   - يجرّب حتى 4 مرشحين مختلفين لكل مزوّد وأفضل 3 مجموعات بث لكل مرشح، حتى لا تُعلن قائمة فارغة بسبب مصدر أول ميت.
-   - يفحص مجموعة البث (`m3u8`) بطلب GET، ويكتشف الجودة من `RESOLUTION`، ويتابع قائمة `m3u8` متداخلة إن لم تكن الصفحة قائمة تشغيل.
-   - يُرجع `sources[]` مرتّبة (الأفضل أولاً) كل منها بحلقاته و`quality` و`latencyMs`، مع روابط بروكسي موقّعة لكل حلقة.
-   - **الترجمة**: يبحث في OpenSubtitles (واجهة REST القديمة) عن ترجمة إنجليزية للفيلم (`imdbid-…`) أو الحلقة (`episode-…&season-…&query-…`) ويفكّ ضغط `.gz` ويعيد النص الخام عبر `/api/vod/subtitle`.
-3. **البث**: `/api/vod/proxy?mode=manifest&url=…&exp=…&sig=…`
-   - الروابط موقّعة بـ HMAC-SHA256 وتنتهي صلاحيتها حسب `PROXY_TTL_SEC`؛ أي تعديل يُرفض بـ `403`.
-   - قوائم `m3u8` تُعاد كتابتها لتوجيه كل المقاطع والمفاتيح (`#EXT-X-KEY`) والـ init عبر البروكسي الموقّع (`mode=segment|key|init`).
-   - تُمرَّر ترويسة `Range` و`Content-Range` كما هي (يدعم 206).
-4. **التشغيل**: `hls.js` يتصل بملف الـ manifest عبر البروكسي، مع ترجمة عربية تلقائية عبر Google Translate (مع كاش IndexedDB).
+### Split Hosting (Static Frontend + Separate Node API)
 
-### نقاط النهاية
+1. Deploy the Node backend (`server.js`, `lib/`, `providers.js`) and set `PUBLIC_BASE_URL` to its HTTPS origin.
+2. Upload **only** the 5 frontend files (`index.html`, `style.css`, `app.js`, `config.js`, `vendor/hls.min.js`) to your static host.
+3. Set `apiBase` in `config.js`:
+   ```js
+   window.CINEMANA_CONFIG = {
+     apiBase: 'https://your-api-domain.com',
+   };
+   ```
+   *(For security, the `?api=` URL override is intentionally restricted to `localhost` / `127.0.0.1` and ignored on public domains.)*
 
-| المسار | الوصف |
+---
+
+## Environment Variables
+
+| Variable | Required | Default | Description |
+|---|:---:|---|---|
+| `TMDB_TOKEN` | One of these | — | TMDB v4 Read Access Token (`Authorization: Bearer`) |
+| `TMDB_API_KEY` | One of these | — | TMDB v3 API key (`?api_key=`) |
+| `PROXY_SECRET` | Recommended | Auto-generated / derived | HMAC secret for signing `/api/vod/proxy` URLs |
+| `PORT` | No | `8787` | HTTP server port |
+| `HOST` | No | `0.0.0.0` | HTTP bind host |
+| `PROXY_TTL_SEC` | No | `21600` | Signed proxy URL lifetime in seconds (6 hours) |
+| `UPSTREAM_TIMEOUT_MS` | No | `10000` | Timeout for upstream TMDB & proxy requests |
+| `PUBLIC_BASE_URL` | No | Inferred from headers | Public origin used to absolutize proxy & subtitle URLs |
+| `TMDB_LANG` | No | `en-US` | TMDB API language parameter |
+| `TMDB_BASE` | No | `https://api.themoviedb.org/3` | TMDB API base URL |
+| `VOD_SOURCES` | No | Built-in `providers.js` | JSON array overriding VOD providers (`[{id,name,priority,api}]`) |
+
+See [`.env.example`](.env.example) for a template.
+
+---
+
+## Architecture
+
+```text
+├── api/
+│   └── index.js         # Vercel Serverless entrypoint (delegates to server.js handler)
+├── lib/
+│   ├── cache.js         # LRU TTLCache + single-flight request deduplication
+│   ├── config.js        # Env loading, HMAC secret management, VOD source loader
+│   ├── proxy.js         # Signed HLS proxy, manifest rewriting, SSRF checks, TS header stripping
+│   ├── t2s.js           # Traditional → Simplified Chinese conversion table (OpenCC, Apache-2.0)
+│   ├── tmdb.js          # TMDB client, normalization, search noise & regional filtering
+│   └── vod.js           # MacCMS resolver, duration checks, fast sweep, OpenSubtitles/Stremio subs
+├── vendor/
+│   └── hls.min.js       # Bundled hls.js 1.6.13
+├── app.js               # Vanilla SPA (router, catalog, title page, player, subtitles, legal pages)
+├── config.js            # Frontend API base configuration
+├── index.html           # App shell, Open Graph meta tags, i18n hooks
+├── providers.js         # Default MacCMS VOD provider list (10 endpoints)
+├── server.js            # Zero-dependency HTTP server + shared request handler
+├── style.css            # Responsive dark UI stylesheet (LTR & RTL)
+├── vercel.json          # Vercel build output, security headers, cache rules & rewrites
+└── .env.example         # Environment variable template
+```
+
+### API Endpoints
+
+| Endpoint | Description |
 |---|---|
-| `GET /api/health` | حالة الخادم: `{ok, tmdb: configured\|missing, sources, uptimeSec}` |
-| `GET /api/tmdb/trending/{movie\|tv}` | الرائج أسبوعياً (`genre`, `page`)؛ أي تصنيف غير `all` يُحوَّل إلى `discover` |
-| `GET /api/tmdb/discover/{movie\|tv}` | تصفية (`genre` بما فيها `hk`، `sort=trending\|rating\|recent`، `year=1970..الحالية`، `page`) |
-| `GET /api/tmdb/search` | بحث (`q`, `type=movie\|tv` اختياري، `page`) |
-| `GET /api/tmdb/{movie\|tv}/{id}` | تفاصيل كاملة مُطبَّعة |
-| `GET /api/tmdb/tv/{id}/season/{n}` | تفاصيل موسم |
-| `GET /api/vod/resolve` | حلّ مصدر التشغيل (`type`, `id`, `season`, `episode`) |
-| `GET /api/vod/proxy` | بروكسي البث الموقّع (`mode=manifest\|segment\|key\|init`) |
-| `GET /api/vod/subtitle` | نص الترجمة الخام (`type`, `id`, `season`, `episode`) |
+| `GET /api/health` | Service status: `{ ok, tmdb, sources, build, uptimeSec }` |
+| `GET /api/tmdb/trending/{movie\|tv}` | Weekly trending titles (`genre`, `page`) |
+| `GET /api/tmdb/discover/{movie\|tv}` | Filtered catalog (`genre`, `sort=trending\|rating\|recent`, `year`, `page`) |
+| `GET /api/tmdb/search` | Filtered search (`q`, optional `type=movie\|tv`, `page`) |
+| `GET /api/tmdb/{movie\|tv}/{id}` | Normalized title details with credits, external IDs & alternate titles |
+| `GET /api/tmdb/tv/{id}/season/{n}` | Season metadata & episode list (stills, overviews, runtimes, ratings) |
+| `GET /api/vod/resolve` | Resolves playable streams & subtitles (`type`, `id`, `season`, `episode`, `fast`, `fresh`) |
+| `GET /api/vod/subtitle` | Returns raw subtitle text (`type`, `id`, `season`, `episode`, `lang=en\|ar`, `fresh`) |
+| `GET /api/vod/proxy` | HMAC-signed HLS proxy (`mode=manifest\|segment\|key\|init`, `url`, `exp`, `sig`) |
 
-الأخطاء تُرجع بالشكل `{"error":{"type":"…","message":"…"}}`.
+Errors use a consistent JSON format:
+```json
+{ "error": { "type": "bad_request", "message": "..." } }
+```
 
-### مصادر VOD
+---
 
-`providers.js` يحتوي 10 مصادر MacCMS مرتّبة بالأولوية:
-`baidu` (Baidu), `ffzy` (Feifan), `lzzy` (Liangzi), `modu` (Modu), `jinying` (Jinying), `hongniu` (Hongniu), `dashi` (Dashi), `guangsu` (Guangsu), `bfzy` (Baofeng), `zuida` (Zuida).
+## Security Highlights
 
-بعض المصادر تُرجع بثاً مشفّراً AES-128 بمفتاح نسبي (`enc.key`) — يتكفّل البروكسي بإعادة كتابة رابط المفتاح. يمكن استبدال القائمة كاملة عبر `VOD_SOURCES` (JSON: `[{id,name,priority,api,playUrl?}]`).
+- **Private backend isolation:** Vercel deploys only `public/` (5 static files); `server.js` also blocks dotfiles, traversal, Windows backslash bypasses, and private files/directories case-insensitively.
+- **Signed proxy + SSRF protection:** `/api/vod/proxy` requires a valid, unexpired HMAC-SHA256 signature, validates redirect hops manually (max 5), and blocks loopback, private, link-local, CGNAT, multicast, decimal, hex, and octal IP targets.
+- **Browser hardening:** `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, and `Permissions-Policy` headers on responses; `?api=` override restricted to localhost so public links cannot hijack API routing; `rel="noopener"` on external links.
+- **Never commit secrets:** `.env`, `.env.*`, and `.proxy-secret` are excluded via both `.gitignore` and `.vercelignore`.
 
-## الميزات
+---
 
-- هيرو دوّار (أفضل 5 أفلام رائجة) + شريط «متابعة المشاهدة» يظهر تلقائياً عند وجود تقدّم محفوظ + أقسام: أفلام رائجة، أحدث الإضافات، أعلى الأفلام تقييماً، مسلسلات رائجة، أحدث المسلسلات، أعلى المسلسلات تقييماً، مع «تحميل المزيد» في كل صفحة.
-- تبويب **أفلام** و**مسلسلات**: تصنيفات (الكل، **HK**، أكشن، مغامرة، خيال علمي، كوميديا، دراما، أنيميشن، إثارة، جريمة، غموض، رعب، رومانسي) وترتيب (الأكثر رواجاً / الأعلى تقييماً / الأحدث) مع «تحميل المزيد». تصنيف **HK** يطابق `101movies.cc` ويستخدم `with_origin_country=HK` على TMDB (أعمال هونغ كونغ).
-- صفحة **الترتيب** (`#/rankings`): تبويبات أفلام/مسلسلات، تصنيفات، واختيار السنة من **2026 حتى 1970**، وبطاقات مرقّمة (المرتبة + السنة + التقييم) مع «تحميل المزيد». تغطي كل محتوى صفحات Rankings في `101movies.cc` وأكثر (ترقيم كامل حتى صفحة TMDB 500 لكل استعلام).
-- بحث موحّد للأفلام والمسلسلات.
-- «قائمتي» محفوظة محلياً بعدّاد في الهيدر.
-- **صفحة مستقلة لكل عنوان** (`#/title/{tmdbId}?type=movie|series`):
-  - غلاف وخلفية، النوع، التقييم من 10، سنة الإصدار، الوصف، المخرج/المؤلف وطاقم التمثيل، التصنيفات.
-  - أزرار: تشغيل / متابعة المشاهدة مع نسبة التقدّم، الحفظ، رابط TMDB.
-  - حقول تفاصيل: تاريخ الإصدار، المدة، عدد المواسم/الحلقات، الجودة من المصدر المحلول، الدولة، اللغة، الحالة، الترجمة، التقييم، `IMDb`.
-  - قائمة الحلقات تُحلّ **كسولاً حسب الموسم المختار**، مع تبويبات مواسم، فلتر حلقات، وشارة `CC` ومصدر الحلقة وجودتها. وعند عدم توفّر مصدر يظهر زر «إعادة المحاولة» يتجاوز الكاش المحلي وكاش الخادم.
-  - النقر على حلقة يفتح المشغّل عندها (ويستأنف من آخر موضع إن وُجد).
-- **مشغّل مخصص**:
-  - شريط تقدّم قابل للسحب، مؤشر صوت، رجوع/تقدّم 10 ثوانٍ، الحلقة السابقة/التالية، قائمة سرعة 0.5×–2×، صورة داخل صورة، ملء الشاشة، إخفاء تلقائي للتحكم.
-  - سايدبار حلقات الموسم الحالي مع شارة `CC` ونسبة المشاهدة.
-  - اختصارات: `Space`/`K`، `←`/`→`، `↑`/`↓`، `M`، `F`، `C`، `Home`/`End`، `Esc`.
-  - استئناف تلقائي، انتقال للحلقة التالية عند الانتهاء، إعادة محاولة عند الخطأ، حفظ التقدّم والتفضيلات محلياً.
-- **ترجمة إنجليزية + عربية آلية**: الترجمة الإنجليزية تُعرض على الفيديو مباشرة، والعربية تُولَّد عبر Google Translate بدفعات مع شريحة تقدّم وكاش IndexedDB.
+## Client-Side Storage
 
-## مفاتيح التخزين المحلي
+All user state is stored locally in the browser — **no accounts, no login, no tracking cookies**:
 
-| المفتاح | المحتوى |
+| Key | Purpose |
 |---|---|
-| `cinemana.lang.v1` | لغة الواجهة (`en` / `ar`) |
-| `cinemana.watchlist.v2` | «قائمتي» (المفتاح مركّب `movie:{id}` / `tv:{id}`) |
-| `cinemana.progress.v2` | مواضع المشاهدة لكل عمل (الموسم + الحلقة + الزمن) |
-| `cinemana.subpref.v1` | تفضيل الترجمة (`off` / `en` / `ar`) |
-| `cinemana.player.v1` | تفضيلات المشغّل (السرعة، الصوت، الكتم) |
-| `cinemana-subs` (IndexedDB) | الترجمة الأصلية والمترجمة |
+| `cinemana.lang.v1` | Interface language (`en` / `ar`) |
+| `cinemana.watchlist.v2` | Saved titles in **My List** (`movie:{id}` / `tv:{id}`) |
+| `cinemana.progress.v2` | Resume positions (season, episode, timestamp) |
+| `cinemana.subpref.v1` | Subtitle preference (`off` / `en` / `ar`) |
+| `cinemana.player.v1` | Player preferences (volume, mute, playback speed) |
+| `cinemana-subs` *(IndexedDB)* | Cached subtitles & auto-translations (7-day TTL) |
 
-> مفاتيح التخزين الداخلية أُبقيت ببادئة `cinemana.` حتى لا تضيع قوائم المشاهدة ومواضع التوقف المحفوظة سابقاً في المتصفح؛ اسم الموقع الظاهر هو **35mm**.
+> The internal `cinemana.` prefix is preserved so existing users keep their saved lists and watch progress intact.
 
-> الإصداران `v2` للمفضّلة والتقدّم يفصلانها عن بيانات النسخة القديمة (Archive)؛ الروابط المركّبة تمنع تصادم معرّفات الأفلام والمسلسلات في TMDB.
+---
 
-## ملاحظات
+## Disclaimer & Attribution
 
-- الكتالوج والصور من TMDB (`image.tmdb.org`)، وهذا المنتج غير مرتبط بـ TMDB ولا مدعوم منها. البطاقات العريضة (16:9) والغلاف الأمامي في صفحة العمل تستخدم صورة الخلفية `backdrop` أولاً ثم البوستر كاحتياط؛ والبوستر الرأسي يُحفظ في «قائمتي»/التقدّم كاحتياط فقط.
-- الأعمال التي لا يوجد لها أي إصدار في المصادر العشرة (مثل بعض إصدارات 2026 الحديثة جداً أو الأعمال المحلية غير المترجمة) تُظهر رسالة عدم التوفر؛ الحلّ يُخزَّن 15 دقيقة للنتائج الناجحة و90 ثانية فقط للفارغة كي تظهر المصادر فور إضافتها. لا تُخزَّن إخفاقات البحث القصيرة أكثر من 30 ثانية.
-- عتبات الطلب من TMDB: ترتيب «الأكثر رواجاً» للمسلسلات يتطلب 25 صوتاً على الأقل (عدا HK لأن أعمالها قليلة الأصوات على TMDB)، و«الأعلى تقييماً» يتطلب 3000 صوت للأفلام و1500 للمسلسلات، و«الأحدث» 20 صوتاً — لتفادي تصدّر الأعمال المجهولة أو اليومية.
-- الفيديو لا يُستضاف على هذا الخادم؛ الروابط تُجلب من مصادر VOD خارجية عبر بروكسي التوقيع فقط.
-- الملفات الحساسة (`.env`، `.proxy-secret`، `server.js`، `lib/`، `providers.js`، `package.json`) محجوبة عن الاستعراض المباشر.
+- **TMDB:** This product uses the [TMDB API](https://www.themoviedb.org/) but is not endorsed or certified by TMDB.
+- **OpenCC:** Traditional-to-Simplified Chinese mapping (`lib/t2s.js`) uses OpenCC data (Apache-2.0).
+- **Content Hosting:** **35mm** does not host, upload, or store any video files on its servers. Streams are aggregated from external third-party sources and proxied solely for browser playback compatibility. Users are responsible for complying with the laws of their jurisdiction.

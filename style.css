@@ -949,7 +949,48 @@ button.pv-mi:hover{background:rgba(255,255,255,.09);color:#fff}
 .ft-brand .brand-name .bn-num{color:var(--ink)}
 .ft-brand .brand-name .bn-mm{text-shadow:none}
 .ft-note{color:var(--faint);max-width:640px;line-height:1.7}
+.ft-links{display:inline-flex;align-items:center;gap:8px;color:var(--dim);font-size:12.5px;white-space:nowrap}
+.ft-links a{transition:color .15s}
+.ft-links a:hover{color:#fff;text-decoration:underline;text-underline-offset:3px}
 .ft-copy{color:#5f5f74}
+
+/* ── Legal pages (Privacy / Terms) ──── */
+.legal{max-width:860px;margin:24px auto 12px}
+.legal-hd{margin-bottom:20px}
+.legal-tabs{margin-bottom:14px}
+.legal-tab{
+  display:inline-flex;align-items:center;height:30px;padding:0 16px;border-radius:8px;
+  color:var(--dim);font-size:13px;font-weight:700;white-space:nowrap;
+  transition:background .2s,color .2s;
+}
+.legal-tab:hover{color:#fff;background:rgba(255,255,255,.08)}
+.legal-tab.on{background:var(--accent);color:#fff}
+.legal-tab.on:hover{background:var(--accent-hover)}
+.legal-updated{margin:6px 0 12px;color:var(--faint);font-size:12.5px;font-weight:600}
+.legal-intro{margin:0;color:#d6d6e2;font-size:15px;line-height:1.8}
+.legal-card{
+  background:var(--surface);border:1px solid var(--line);border-radius:16px;
+  padding:26px 28px;display:flex;flex-direction:column;gap:22px;
+}
+.legal-sec h2{
+  margin:0 0 8px;font-size:17px;font-weight:800;color:#fff;
+  padding-inline-start:11px;position:relative;line-height:1.4;
+}
+.legal-sec h2::before{
+  content:"";position:absolute;inset-inline-start:0;top:50%;transform:translateY(-50%);
+  width:3px;height:17px;border-radius:2px;background:var(--accent);
+}
+.legal-sec p{margin:0 0 8px;color:#cbcbd8;font-size:14.5px;line-height:1.8}
+.legal-sec p:last-child{margin-bottom:0}
+.legal-sec ul{margin:6px 0 8px;padding-inline-start:20px;color:#cbcbd8;font-size:14px;line-height:1.85}
+.legal-sec li{margin-bottom:4px}
+.legal-note{color:var(--dim)!important;font-size:13.5px!important;font-style:italic}
+@media (max-width:700px){
+  .legal{margin-top:16px}
+  .legal-card{padding:18px 16px;gap:18px;border-radius:12px}
+  .legal-sec h2{font-size:15.5px}
+  .legal-sec p,.legal-sec ul{font-size:13.5px}
+}
 
 /* ── Responsive ─────────────────────── */
 @media (max-width:1200px){

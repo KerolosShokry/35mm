@@ -58,7 +58,7 @@
       noscript: 'This site needs JavaScript to show movies and TV series.',
       footNote: 'Catalog data from TMDB. Streams are aggregated from third-party sources — 35mm hosts no video files.',
       footCopy: '© 2026 35mm',
-      gAll: 'All', gHk: 'HK', gAction: 'Action', gAdventure: 'Adventure', gScifi: 'Sci-Fi', gComedy: 'Comedy', gDrama: 'Drama',
+      gAll: 'All', gAction: 'Action', gAdventure: 'Adventure', gScifi: 'Sci-Fi', gComedy: 'Comedy', gDrama: 'Drama',
       gAnimation: 'Animation', gThriller: 'Thriller', gCrime: 'Crime', gMystery: 'Mystery', gHorror: 'Horror', gRomance: 'Romance',
       sortTrending: 'Most Popular', sortRating: 'Top Rated', sortRecent: 'Newest',
       tagMovie: 'Movie', tagSeries: 'TV Series', seriesShort: 'Series', typeMovie: 'Movie', typeSeries: 'TV series',
@@ -147,7 +147,7 @@
       noscript: 'يتطلب هذا الموقع تشغيل JavaScript لعرض الأفلام والمسلسلات.',
       footNote: 'بيانات الكتالوج من TMDB، والبث مجمّع من مصادر خارجية — 35mm لا تستضيف أي ملفات فيديو.',
       footCopy: '© 2026 35mm',
-      gAll: 'الكل', gHk: 'هونغ كونغ', gAction: 'أكشن', gAdventure: 'مغامرة', gScifi: 'خيال علمي', gComedy: 'كوميديا', gDrama: 'دراما',
+      gAll: 'الكل', gAction: 'أكشن', gAdventure: 'مغامرة', gScifi: 'خيال علمي', gComedy: 'كوميديا', gDrama: 'دراما',
       gAnimation: 'أنيميشن', gThriller: 'إثارة', gCrime: 'جريمة', gMystery: 'غموض', gHorror: 'رعب', gRomance: 'رومانسي',
       sortTrending: 'الأكثر رواجاً', sortRating: 'الأعلى تقييماً', sortRecent: 'الأحدث',
       tagMovie: 'فيلم', tagSeries: 'مسلسل', seriesShort: 'مسلسل', typeMovie: 'فيلم', typeSeries: 'مسلسل',
@@ -233,7 +233,6 @@
 
   const GENRE_LIST = [
     { id: 'all', key: 'gAll' },
-    { id: 'hk', key: 'gHk' },
     { id: 'action', key: 'gAction' },
     { id: 'adventure', key: 'gAdventure' },
     { id: 'scifi', key: 'gScifi' },
@@ -2898,7 +2897,31 @@
     UI.app.innerHTML =
       `<div class="page-hd"><div><h1 class="page-title">${esc(t('searchResultsTitle', { q: qRaw }))}</h1>` +
       `<p class="seo">${esc(t('searchSeo'))}</p></div></div>` +
-      '<div id="secM"></div><div id="secS"></div>';
+      '<div id="secM"></div><div id="secS"></div><div id="searchEmpty" hidden></div>';
+
+    const status = { movie: null, series: null };
+    const syncEmpty = () => {
+      const secM = $('#secM'), secS = $('#secS'), empty = $('#searchEmpty');
+      if (!secM || !secS || !empty) return;
+      const mDone = status.movie !== null, sDone = status.series !== null;
+      const mN = status.movie || 0, sN = status.series || 0;
+      if (mDone && sDone) {
+        if (mN === 0 && sN === 0) {
+          secM.hidden = true;
+          secS.hidden = true;
+          empty.hidden = false;
+          empty.innerHTML = stateHTML({ icon: I.search, title: t('emptyTitle'), text: t('emptyText') });
+        } else {
+          secM.hidden = mN === 0;
+          secS.hidden = sN === 0;
+          empty.hidden = true;
+        }
+      } else {
+        // While one section is still loading, hide the finished empty one if the other already has hits
+        if (mDone && mN === 0 && sN > 0) secM.hidden = true;
+        if (sDone && sN === 0 && mN > 0) secS.hidden = true;
+      }
+    };
 
     const mk = (sel, type, title) => {
       const box = $(sel);
@@ -2908,6 +2931,7 @@
       list.onUpdate = () => {
         const m = box.querySelector('[data-meta]');
         if (m) m.textContent = list.numFound ? resultCount(list.numFound) : (list.page ? t('noResults') : '');
+        if (list.page) { status[type] = list.items.length; syncEmpty(); }
       };
       list.loadNext();
     };

@@ -610,20 +610,19 @@ html[dir="rtl"] .rank-num{left:auto;right:8px}
 /* Subtitles overlay (rendered by our own engine so both original + Arabic share one style) */
 .pv-subs{
   position:absolute;inset-inline:8%;bottom:96px;z-index:4;
-  text-align:center;pointer-events:none;line-height:1.5;
+  text-align:center;pointer-events:none;line-height:1.65;
   transition:bottom .22s ease;
 }
 .pv-subs[hidden]{display:none}
 .pv-subs span{
-  display:inline;color:#fff;background:rgba(0,0,0,.95);
-  padding:.18em .6em;border-radius:7px;
-  font-size:clamp(15px,2.05vw,25px);font-weight:700;
-  -webkit-box-decoration-break:clone;box-decoration-break:clone;
+  display:inline-block;max-width:100%;color:#fff;background:rgba(0,0,0,.92);
+  padding:.26em .68em .4em;border-radius:8px;
+  font-size:clamp(15px,2.05vw,25px);font-weight:700;line-height:1.65;
   box-shadow:0 2px 14px rgba(0,0,0,.78);
   text-shadow:0 1px 2px rgba(0,0,0,.9);
   white-space:pre-line;overflow-wrap:anywhere;
 }
-.pv-subs.ar span{font-weight:600;letter-spacing:0}
+.pv-subs.ar span{font-weight:600;letter-spacing:0;line-height:1.75;padding:.24em .72em .42em}
 .player-video.idle .pv-subs{bottom:28px}
 
 .pv-flash{
@@ -779,6 +778,24 @@ html[dir="rtl"] .pv-ep svg{transform:scaleX(-1)}
 }
 .pv-menu[hidden]{display:none}
 .pv-menu-hd{padding:6px 10px 4px;font-size:11px;font-weight:700;color:var(--faint);letter-spacing:.04em}
+.pv-sync{
+  display:flex;align-items:center;justify-content:space-between;gap:6px;
+  margin-top:4px;padding:7px 8px 3px;border-top:1px solid rgba(255,255,255,.08);
+}
+.pv-sync-lbl{font-size:11.5px;font-weight:700;color:var(--dim);white-space:nowrap}
+.pv-sync-btns{display:flex;align-items:center;gap:4px;direction:ltr}
+.pv-sync-btn{
+  min-width:42px;height:28px;padding:0 7px;border:1px solid rgba(255,255,255,.12);
+  border-radius:7px;background:rgba(255,255,255,.07);color:#f0f0f6;
+  font-size:11.5px;font-weight:700;font-variant-numeric:tabular-nums;cursor:pointer;
+}
+.pv-sync-btn:hover{background:rgba(255,255,255,.16)}
+.pv-sync-val{
+  min-width:46px;height:28px;padding:0 6px;border:0;border-radius:7px;
+  background:transparent;color:#ffd166;font-size:12px;font-weight:700;
+  font-variant-numeric:tabular-nums;cursor:pointer;
+}
+.pv-sync-val:hover{background:rgba(255,255,255,.08)}
 .pv-mi{
   display:flex;align-items:center;justify-content:space-between;gap:10px;
   width:100%;padding:9px 11px;border:0;border-radius:9px;

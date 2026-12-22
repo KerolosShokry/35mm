@@ -134,6 +134,7 @@
       subsNoneVideo: 'No subtitles available for this video', subsLoadFail: "Couldn't load subtitles for this video",
       subsTranslating: 'Translating subtitles… {p}%', subsTranslatingShort: 'Translating…',
       subsTransFail: 'Translation is unavailable right now — showing original subtitles instead.',
+      subsSync: 'Timing', subsReset: 'Reset timing',
       switchedSource: 'Switched to backup source ({s})',
     },
     ar: {
@@ -224,6 +225,7 @@
       subsNoneVideo: 'لا تتوفر ترجمة لهذا الفيديو', subsLoadFail: 'تعذّر تحميل الترجمة لهذا الفيديو',
       subsTranslating: 'جارٍ ترجمة النصوص… {p}%', subsTranslatingShort: 'جارٍ الترجمة…',
       subsTransFail: 'الترجمة غير متاحة حالياً — يتم عرض النص الأصلي بدلاً منها.',
+      subsSync: 'تزامن', subsReset: 'إعادة ضبط التوقيت',
       switchedSource: 'تم التبديل إلى مصدر احتياطي ({s})',
     },
   };
@@ -659,8 +661,8 @@
         lang,
         label: meta.label || (lang === 'ar' ? 'Arabic' : 'English'),
         url: type === 'series'
-          ? `${API}/vod/subtitle?type=tv&id=${encodeURIComponent(vodTid)}&season=${sn}&episode=${n}${lParam}`
-          : `${API}/vod/subtitle?type=movie&id=${encodeURIComponent(vodTid)}${lParam}`,
+          ? `${API}/vod/subtitle?type=tv&id=${encodeURIComponent(vodTid)}&season=${sn}&episode=${n}${lParam}&v=3`
+          : `${API}/vod/subtitle?type=movie&id=${encodeURIComponent(vodTid)}${lParam}&v=3`,
       };
     };
     const eps = list.map((e, i) => {
@@ -1242,7 +1244,7 @@
     subTok: 0, trTok: 0, noSubToast: {},
     sub: {
       file: null, fileAr: null, cues: null, cuesAr: null, nativeAr: false, loading: false, error: false, pref: 'ar',
-      tr: null, trPct: 0, trState: 'idle', trKey: '', curIdx: -2,
+      tr: null, trPct: 0, trState: 'idle', trKey: '', curIdx: -2, offset: 0,
     },
   };
 
@@ -1651,7 +1653,7 @@
     hideTransChip();
     UI.pFlash.classList.remove('show');
     UI.pFlash.hidden = true;
-    Object.assign(P.sub, { file: null, fileAr: null, cues: null, cuesAr: null, nativeAr: false, tr: null, loading: false, error: false, trPct: 0, trState: 'idle', trKey: '', curIdx: -2 });
+    Object.assign(P.sub, { file: null, fileAr: null, cues: null, cuesAr: null, nativeAr: false, tr: null, loading: false, error: false, trPct: 0, trState: 'idle', trKey: '', curIdx: -2, offset: 0 });
     UI.pMask.hidden = true;
     if (!UI.side.classList.contains('open')) document.body.classList.remove('no-scroll');
     destroyHls();
@@ -1716,6 +1718,7 @@
     s.trState = 'idle';
     s.trKey = '';
     s.curIdx = -2;
+    s.offset = 0;
     hideSubsOverlay();
     hideTransChip();
     updateCcInd();
@@ -1967,7 +1970,7 @@
       if (!el.hidden) el.hidden = true;
       return;
     }
-    const now = UI.pVideo.currentTime || 0;
+    const now = (UI.pVideo.currentTime || 0) - (s.offset || 0);
     if (!force && s.curIdx >= 0 && s.curIdx < activeCues.length) {
       const c = activeCues[s.curIdx];
       if (now >= c.s && now < c.e) return; // نفس المقطع
@@ -2182,6 +2185,16 @@
       else h += menuRow('ar', t('subsAr'), t('subsAuto'), s.pref === 'ar');
       if (!ep.subAr && s.trState === 'running') h += `<div class="pv-mi dis"><span class="pv-mi-t">${esc(t('subsTranslating', { p: Math.round(s.trPct) }))}</span></div>`;
       else if (!ep.subAr && s.trState === 'fail') h += `<div class="pv-mi dis"><span class="pv-mi-t">${esc(t('subsTransFail'))}</span></div>`;
+      const off = +(s.offset || 0);
+      const offTxt = (off > 0 ? '+' : '') + off.toFixed(1) + 's';
+      h += `<div class="pv-sync">` +
+        `<span class="pv-sync-lbl">${esc(t('subsSync'))}</span>` +
+        `<span class="pv-sync-btns">` +
+          `<button type="button" class="pv-sync-btn" data-sync="-0.5" aria-label="-0.5s">−0.5s</button>` +
+          `<button type="button" class="pv-sync-val" data-sync="0" title="${esc(t('subsReset'))}">${esc(offTxt)}</button>` +
+          `<button type="button" class="pv-sync-btn" data-sync="0.5" aria-label="+0.5s">+0.5s</button>` +
+        `</span>` +
+      `</div>`;
     }
     UI.pMenuSub.innerHTML = h;
   }
@@ -2422,6 +2435,18 @@
     UI.pCc.addEventListener('click', (e) => { e.stopPropagation(); toggleMenu('sub'); });
     UI.pSet.addEventListener('click', (e) => { e.stopPropagation(); toggleMenu('set'); });
     UI.pMenuSub.addEventListener('click', (e) => {
+      const sb = e.target.closest ? e.target.closest('[data-sync]') : null;
+      if (sb && P.open) {
+        const d = +sb.dataset.sync;
+        P.sub.offset = d === 0 ? 0 : Math.min(60, Math.max(-60, Math.round(((P.sub.offset || 0) + d) * 10) / 10));
+        P.sub.curIdx = -2;
+        updateSubtitleDisplay(true);
+        buildSubMenu();
+        const off = P.sub.offset || 0;
+        flash(`${t('subsSync')}: ${off > 0 ? '+' : ''}${off.toFixed(1)}s`);
+        resetIdle();
+        return;
+      }
       const b = e.target.closest ? e.target.closest('[data-sub]') : null;
       if (!b || !P.open) return;
       setSubPref(b.dataset.sub);

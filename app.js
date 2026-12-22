@@ -1155,6 +1155,7 @@
       const text = lines.slice(ti + 1).join('\n')
         .replace(/<[^>]+>/g, '')
         .replace(/\{\\[^}]+\}/g, '')
+        .replace(/[\u200E\u200F\u202A-\u202E\u2066-\u2069]/g, '')
         .replace(/&nbsp;/gi, ' ').replace(/&amp;/gi, '&').replace(/&lt;/gi, '<').replace(/&gt;/gi, '>')
         .replace(/&#39;|&apos;/gi, "'").replace(/&quot;/gi, '"')
         .replace(/[ \t]+/g, ' ').trim();
@@ -1304,11 +1305,20 @@
     return true;
   }
 
+  function disableNativeTracks(v) {
+    try {
+      const tracks = v && v.textTracks;
+      if (!tracks) return;
+      for (let i = 0; i < tracks.length; i++) tracks[i].mode = 'disabled';
+    } catch (e) { /* تجاهل */ }
+  }
+
   function attachSource(url) {
     const v = UI.pVideo;
     destroyHls();
     P.hasSrc = false;
     v.removeAttribute('src');
+    disableNativeTracks(v);
     try { v.load(); } catch (e) { /* تجاهل */ }
     if (!url) { setLoading(false); showFallback(t('playErrTitle'), t('playErrText'), true); return; }
     P.hasSrc = true;
@@ -1321,8 +1331,14 @@
         let mediaRec = 0, netRec = 0;
         inst.on(HlsLib.Events.MANIFEST_PARSED, () => {
           if (hls !== inst || !P.open) return;
+          disableNativeTracks(v);
           applySpeed();
           if (P.wantPlay) tryPlay();
+        });
+        inst.on(HlsLib.Events.SUBTITLE_TRACKS_UPDATED, () => {
+          if (hls !== inst || !P.open) return;
+          try { inst.subtitleDisplay = false; inst.subtitleTrack = -1; } catch (e) { /* تجاهل */ }
+          disableNativeTracks(v);
         });
         inst.on(HlsLib.Events.ERROR, (ev, data) => {
           if (hls !== inst || !P.open || !data || !data.fatal) return;
@@ -2544,14 +2560,14 @@
       title: $('#heroTitle'), meta: $('#heroMeta'), desc: $('#heroDesc'),
       play: $('#heroPlay'), info: $('#heroInfo'), save: $('#heroSave'), saveTxt: $('#heroSaveTxt'), dots: $('#heroDots'),
     };
-    let i = 0, timer = 0, paused = false;
+    let i = 0;
 
     items.forEach((it, n) => {
       const d = document.createElement('button');
       d.type = 'button';
       d.className = 'hero-dot';
       d.setAttribute('aria-label', t('dotAria', { n: n + 1, title: it.title }));
-      d.addEventListener('click', () => { show(n); start(); });
+      d.addEventListener('click', () => { show(n); });
       e.dots.appendChild(d);
     });
 
@@ -2587,21 +2603,6 @@
       $$('.hero-dot', e.dots).forEach((d, k) => d.classList.toggle('on', k === i));
     }
 
-    function stop() { clearTimeout(timer); timer = 0; }
-    function tick() {
-      stop();
-      timer = setTimeout(() => {
-        if (!box.isConnected) return;
-        if (!paused && !P.open && !document.hidden) show(i + 1);
-        tick();
-      }, 9000);
-    }
-
-    box.addEventListener('mouseenter', () => { paused = true; });
-    box.addEventListener('mouseleave', () => { paused = false; });
-    box.addEventListener('focusin', () => { paused = true; });
-    box.addEventListener('focusout', () => { paused = false; });
-
     e.play.addEventListener('click', () => openPlayer(items[i]));
     if (e.info) e.info.addEventListener('click', () => goTitle(items[i]));
     e.save.addEventListener('click', () => { toggleSave(items[i]); });
@@ -2613,7 +2614,6 @@
     };
 
     show(0);
-    tick();
   }
 
   function renderContinue() {
@@ -2799,11 +2799,15 @@
     let list = null;
 
     function updateHead() {
+      const titleEl = $('#listTitle'), metaEl = $('#listMeta');
+      if (!titleEl && !metaEl) return;
       const g = genres.find((x) => x.id === st.genre) || genres[0];
-      $('#listTitle').textContent = g.id === 'all'
-        ? t(SORTS[st.sort].key) + ' — ' + t(isMovie ? 'catalogMovies' : 'catalogSeries')
-        : t(g.key);
-      $('#listMeta').textContent = (list && list.numFound) ? resultCount(list.numFound) : '';
+      if (titleEl) {
+        titleEl.textContent = g.id === 'all'
+          ? t(SORTS[st.sort].key) + ' — ' + t(isMovie ? 'catalogMovies' : 'catalogSeries')
+          : t(g.key);
+      }
+      if (metaEl) metaEl.textContent = (list && list.numFound) ? resultCount(list.numFound) : '';
     }
 
     function start() {
@@ -2895,11 +2899,13 @@
     let list = null;
 
     function updateHead() {
+      const titleEl = $('#rankTitle'), metaEl = $('#rankMeta');
+      if (!titleEl && !metaEl) return;
       const isMovie = st.type === 'movie';
       const g = GENRE_LIST.find((x) => x.id === st.genre) || GENRE_LIST[0];
       const name = g.id === 'all' ? (isMovie ? t('catalogMovies') : t('catalogSeries')) : t(g.key);
-      $('#rankTitle').textContent = t('rankHeading', { year: st.year, name });
-      $('#rankMeta').textContent = (list && list.numFound) ? resultCount(list.numFound) : '';
+      if (titleEl) titleEl.textContent = t('rankHeading', { year: st.year, name });
+      if (metaEl) metaEl.textContent = (list && list.numFound) ? resultCount(list.numFound) : '';
     }
 
     function start() {
@@ -3298,8 +3304,11 @@
       const hasAr = subs.some((x) => x && x.lang === 'ar');
       const subLabel = !hasSubs ? t('subsUnavailable')
         : (hasEn && hasAr ? t('subsEnAr') : hasAr ? t('subsArOriginal') : t('subsAvailable'));
+      const eps = (d && Array.isArray(d.eps)) ? d.eps : [];
+      const cur = currentEp();
+      const liveQuality = (cur && eps[cur.i] && eps[cur.i].quality) || (eps[0] && eps[0].quality) || (d && d.quality) || '';
       const qEl = $('#tpFactQuality');
-      if (qEl) qEl.textContent = (d && d.quality) ? d.quality : (d ? '—' : '…');
+      if (qEl) qEl.textContent = liveQuality ? liveQuality : (d ? '—' : '…');
       const sEl = $('#tpFactSubs');
       if (sEl) sEl.textContent = (!d || (!hasSubs && d.subtitlesPending)) ? '…' : subLabel;
       const cc = $('#tpCcPill');
@@ -3705,6 +3714,9 @@
     if (name === 'search') {
       UI.searchInput.value = params.get('q') || '';
       updateSearchClear();
+    } else if (UI.searchInput.value) {
+      UI.searchInput.value = '';
+      updateSearchClear();
     }
     try { window.scrollTo({ top: 0, behavior: 'instant' }); } catch (e) { try { window.scrollTo(0, 0); } catch (e2) { /* تجاهل */ } }
 
@@ -3873,6 +3885,5 @@
     router();
   }
 
-  try { window.__cine = { parseCues, fetchSubText, translateBatch, resolveSeason, buildEpsFromResolved, keyOf, P, UI, ensureArabic, openPlayer }; } catch (e) { /* تجاهل */ }
   init();
 })();
